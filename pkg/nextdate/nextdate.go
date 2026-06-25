@@ -40,11 +40,11 @@ func NextDate(now time.Time, dstart string, repeat string) (string, error) {
 	}
 
 	var date time.Time
-	MaxDays := 400
+	maxDays := 400
 
 	if ruleOfRepeat == "d" {
 		days, err := strconv.Atoi(splitRepeat[1])
-		if err != nil || days > MaxDays {
+		if err != nil || days > maxDays {
 			return "", errors.New("Недопустимый интервал")
 		}
 		date = start

@@ -1,17 +1,19 @@
 package main
 
 import (
+	"fmt"
+	"net/http"
+
 	"GoFinalv2/pkg/api"
 	"GoFinalv2/pkg/db"
-	"log"
-	"net/http"
 )
 
 func main() {
 
 	err := db.Init()
 	if err != nil {
-		log.Fatalf("Ошибка Init() БД: %v", err)
+		defer db.DataBase.Close()
+		panic(fmt.Sprintf("Ошибка Init() БД: %v", err))
 	}
 
 	defer db.DataBase.Close()
@@ -28,6 +30,6 @@ func main() {
 
 	err = http.ListenAndServe(":7540", nil)
 	if err != nil {
-		log.Fatal(err)
+		panic(fmt.Sprintf("Ошибка сервера: %v", err))
 	}
 }

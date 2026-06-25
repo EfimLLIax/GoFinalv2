@@ -48,75 +48,11 @@ func Init() error {
 	if install == true {
 		_, err = DataBase.Exec(schema)
 		if err != nil {
+			DataBase.Close()
 			return err
 		}
 	}
 	return nil
-}
-
-func AddTask(task Task) (int64, error) {
-	res, err := DataBase.Exec("INSERT INTO scheduler (date, title, comment, repeat) VALUES (?, ?, ?, ?)",
-		task.Date, task.Title, task.Comment, task.Repeat)
-
-	if err != nil {
-		return 0, err
-	}
-
-	return res.LastInsertId()
-}
-
-func TaskTakeOnID(id string) (Task, error) {
-	var t Task
-	err := DataBase.QueryRow("SELECT id, date, title, comment, repeat FROM scheduler WHERE id = ?", id).
-		Scan(&t.ID, &t.Date, &t.Title, &t.Comment, &t.Repeat)
-	if err != nil {
-		return Task{}, err
-	}
-	return t, nil
-}
-
-func TaskByID(id string) (Task, error) {
-	var t Task
-
-	err := DataBase.QueryRow("SELECT id, date, title, comment, repeat FROM scheduler WHERE id = ?", id).
-		Scan(&t.ID, &t.Date, &t.Title, &t.Comment, &t.Repeat)
-
-	if err != nil {
-		return Task{}, err
-	}
-
-	return t, nil
-}
-
-func GetTasks(limit int) ([]Task, error) {
-
-	if limit <= 0 {
-		return []Task{}, nil
-	}
-
-	tasks := make([]Task, 0, limit)
-
-	rows, err := DataBase.Query("SELECT id, date, title, comment, repeat FROM scheduler ORDER BY date LIMIT ?", limit)
-	if err != nil {
-		return nil, err
-	}
-
-	defer rows.Close()
-
-	for rows.Next() {
-		var t Task
-		err := rows.Scan(&t.ID, &t.Date, &t.Title, &t.Comment, &t.Repeat)
-		if err != nil {
-			return nil, err
-		}
-		tasks = append(tasks, t)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	return tasks, nil
 }
 
 func DeleteTask(id string) error {
@@ -134,7 +70,74 @@ func DeleteTask(id string) error {
 	return nil
 }
 
-func UpdateTask(t Task) error {
+func UpdateTaskDate(id string, nextDate string) error {
+
+	res, err := DataBase.Exec("UPDATE scheduler SET date = ? WHERE id = ?", nextDate, id)
+	if err != nil {
+		return err
+	}
+
+	count, _ := res.RowsAffected()
+	if count == 0 {
+		return fmt.Errorf("задача не найдена")
+	}
+
+	return nil
+}
+
+func AddTask(task *Task) (int64, error) {
+	res, err := DataBase.Exec("INSERT INTO scheduler (date, title, comment, repeat) VALUES (?, ?, ?, ?)",
+		task.Date, task.Title, task.Comment, task.Repeat)
+
+	if err != nil {
+		return 0, err
+	}
+
+	return res.LastInsertId()
+}
+
+func TaskTakeOnID(id string) (*Task, error) {
+	var t Task
+	err := DataBase.QueryRow("SELECT id, date, title, comment, repeat FROM scheduler WHERE id = ?", id).
+		Scan(&t.ID, &t.Date, &t.Title, &t.Comment, &t.Repeat)
+	if err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
+func GetTasks(limit int) ([]*Task, error) {
+
+	if limit <= 0 {
+		return nil, nil
+	}
+
+	tasks := make([]*Task, 0, limit)
+
+	rows, err := DataBase.Query("SELECT id, date, title, comment, repeat FROM scheduler ORDER BY date LIMIT ?", limit)
+	if err != nil {
+		return nil, err
+	}
+
+	defer rows.Close()
+
+	for rows.Next() {
+		var t Task
+		err := rows.Scan(&t.ID, &t.Date, &t.Title, &t.Comment, &t.Repeat)
+		if err != nil {
+			return nil, err
+		}
+		tasks = append(tasks, &t)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return tasks, nil
+}
+
+func UpdateTask(t *Task) error {
 
 	res, err := DataBase.Exec("UPDATE scheduler SET date = ?, title = ?, comment = ?, repeat = ? WHERE id = ?",
 		t.Date, t.Title, t.Comment, t.Repeat, t.ID)
@@ -146,21 +149,6 @@ func UpdateTask(t Task) error {
 	if err != nil {
 		return err
 	}
-	if count == 0 {
-		return fmt.Errorf("задача не найдена")
-	}
-
-	return nil
-}
-
-func UpdateTaskDate(id string, nextDate string) error {
-
-	res, err := DataBase.Exec("UPDATE scheduler SET date = ? WHERE id = ?", nextDate, id)
-	if err != nil {
-		return err
-	}
-
-	count, _ := res.RowsAffected()
 	if count == 0 {
 		return fmt.Errorf("задача не найдена")
 	}
